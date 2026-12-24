@@ -1,0 +1,39 @@
+<svg viewBox="0 0 390 360" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
+      <circle cx="290" cy="110" r="64" fill="#F2A81D"></circle>
+      <path d="M0 230 L0 170 L30 170 L30 140 L62 140 L62 180 L84 180 L84 120 L118 120 L118 160 L140 160 L140 100 L150 90 L160 100 L160 170 L196 170 L196 130 L230 130 L230 175 L262 175 L262 150 L300 150 L300 120 L320 108 L340 120 L340 170 L366 170 L366 145 L390 145 L390 230 Z" fill="#1D2440" opacity="0.10"></path>
+      <rect x="0" y="228" width="390" height="6" fill="#1D2440" opacity="0.25"></rect>
+      <rect x="0" y="252" width="390" height="4" fill="#1D2440" opacity="0.18"></rect>
+      <g>
+        <rect x="-20" y="176" width="210" height="52" rx="10" fill="#1F7A72"></rect>
+        <rect x="-20" y="210" width="210" height="10" fill="#F2A81D"></rect>
+        <rect x="200" y="176" width="210" height="52" rx="10" fill="#1F7A72"></rect>
+        <rect x="200" y="210" width="210" height="10" fill="#F2A81D"></rect>
+        <rect x="6" y="186" width="34" height="18" rx="4" fill="#FBF4E6"></rect>
+        <rect x="52" y="186" width="34" height="18" rx="4" fill="#FBF4E6"></rect>
+        <rect x="98" y="186" width="34" height="18" rx="4" fill="#FBF4E6"></rect>
+        <rect x="144" y="186" width="30" height="34" rx="4" fill="#1D2440" opacity="0.55"></rect>
+        <rect x="226" y="186" width="34" height="18" rx="4" fill="#FBF4E6"></rect>
+        <rect x="272" y="186" width="34" height="18" rx="4" fill="#FBF4E6"></rect>
+        <rect x="318" y="186" width="34" height="18" rx="4" fill="#FBF4E6"></rect>
+        <circle cx="30" cy="230" r="7" fill="#1D2440"></circle><circle cx="150" cy="230" r="7" fill="#1D2440"></circle>
+        <circle cx="250" cy="230" r="7" fill="#1D2440"></circle><circle cx="370" cy="230" r="7" fill="#1D2440"></circle>
+      </g>
+      <ellipse cx="195" cy="338" rx="120" ry="12" fill="#1D2440" opacity="0.12"></ellipse>
+      <g transform="translate(110 196)">
+        <path d="M30 22 C30 0 70 0 70 22" fill="none" stroke="#5E6478" stroke-width="6" stroke-linecap="round"></path>
+        <rect x="18" y="20" width="64" height="12" rx="4" fill="#1F7A72"></rect>
+        <rect x="8" y="30" width="84" height="34" rx="10" fill="#D3D9DE"></rect>
+        <rect x="8" y="64" width="84" height="34" rx="10" fill="#C2C9CF"></rect>
+        <rect x="8" y="98" width="84" height="34" rx="10" fill="#D3D9DE"></rect>
+        <rect x="14" y="36" width="10" height="22" rx="5" fill="#FFFFFF" opacity="0.7"></rect>
+        <text x="58" y="54" font-family="Baloo 2" font-weight="800" font-size="18" fill="#1D2440">C·4</text>
+      </g>
+      <g transform="translate(206 230)">
+        <path d="M22 16 C22 0 52 0 52 16" fill="none" stroke="#5E6478" stroke-width="5" stroke-linecap="round"></path>
+        <rect x="13" y="14" width="48" height="10" rx="3" fill="#F2A81D"></rect>
+        <rect x="6" y="22" width="62" height="26" rx="8" fill="#C2C9CF"></rect>
+        <rect x="6" y="48" width="62" height="26" rx="8" fill="#D3D9DE"></rect>
+        <rect x="6" y="74" width="62" height="26" rx="8" fill="#C2C9CF"></rect>
+        <text x="30" y="41" font-family="Baloo 2" font-weight="800" font-size="14" fill="#1D2440">D·9</text>
+      </g>
+    </svg>
