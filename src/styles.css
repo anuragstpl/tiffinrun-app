@@ -345,6 +345,7 @@ p {
 
 /* ---- Title */
 .title-art {
+  overflow: hidden;
   height: min(340px, 40vh);
   margin: 0 -18px;
   flex-shrink: 0;
@@ -841,4 +842,7 @@ p {
   75% {
     transform: translateX(6px);
   }
+}
+.title-art > .art {
+  height: 100%;
 }
