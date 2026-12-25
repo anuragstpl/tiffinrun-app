@@ -56,7 +56,8 @@ jobs:
         run: |
           APP=$(find src-tauri/gen/apple/build -maxdepth 4 -type d -name "*.app" | head -1)
           if [ "${{ inputs.script }}" = "store" ]; then
-            SMOKE_HEAD=ios-head.sh STORE_HEAD=ios-store-head.sh bash scripts/smoke/store.sh "$APP" ios-sim-out/store
+            S=scripts/smoke/ios-store.sh; [ -f "$S" ] || S=scripts/smoke/store.sh
+            SMOKE_HEAD=ios-head.sh STORE_HEAD=ios-store-head.sh bash "$S" "$APP" ios-sim-out/store
           else
             S=scripts/smoke/ios-smoke.sh; [ -f "$S" ] || S=scripts/smoke/smoke.sh
             SMOKE_HEAD=ios-head.sh bash "$S" "$APP" ios-sim-out/walk

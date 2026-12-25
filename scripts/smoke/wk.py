@@ -35,31 +35,49 @@ signal.signal(signal.SIGALRM, give_up)
 signal.alarm(LIMIT)
 
 
-def socket_path():
+def socket_paths():
+    found = []
     p = os.environ.get("WK_SOCKET")
-    if p and os.path.exists(p):
-        return p
+    if p:
+        found.append(p)
     try:
         out = subprocess.run(["lsof", "-aUc", "launchd_sim"], capture_output=True, text=True, timeout=10).stdout
         for line in out.splitlines():
             if "webinspectord_sim.socket" in line:
-                return line.split()[-1]
+                found.append(line.split()[-1])
     except Exception as e:
         log("lsof:", e)
-    found = glob.glob("/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket") + \
-        glob.glob("/private/var/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket")
-    return found[0] if found else None
+    found += glob.glob("/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket")
+    found += glob.glob("/private/var/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket")
+    out = []
+    for f in found:
+        if f not in out and os.path.exists(f):
+            out.append(f)
+    return out
 
 
-path = socket_path()
-if not path:
+paths = socket_paths()
+if not paths:
     print("EXCEPTION no simulator web inspector socket")
     sys.exit(0)
-log("socket", path)
-s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-s.connect(path)
+log("sockets", paths)
+s = None
 CONN = str(uuid.uuid4()).upper()
 SENDER = str(uuid.uuid4()).upper()
+
+
+apps, pages, app_id, page_id = {}, {}, None, None
+
+
+def note(sel, arg):
+    if sel in ("_rpc_reportConnectedApplicationList:",):
+        apps.update(arg.get("WIRApplicationDictionaryKey", {}))
+    elif sel == "_rpc_applicationConnected:":
+        apps[arg.get("WIRApplicationIdentifierKey")] = arg
+    elif sel == "_rpc_applicationSentListing:":
+        for pid, p in arg.get("WIRListingKey", {}).items():
+            p["_app"] = arg.get("WIRApplicationIdentifierKey")
+            pages[pid] = p
 
 
 def send(selector, args=None):
@@ -86,27 +104,48 @@ def recv(timeout):
     return msg.get("__selector"), msg.get("__argument", {})
 
 
-apps, pages, app_id, page_id = {}, {}, None, None
+def hello():
+    send("_rpc_reportIdentifier:")
+    send("_rpc_getConnectedApplications:")
 
 
-def note(sel, arg):
-    if sel in ("_rpc_reportConnectedApplicationList:",):
-        apps.update(arg.get("WIRApplicationDictionaryKey", {}))
-    elif sel == "_rpc_applicationConnected:":
-        apps[arg.get("WIRApplicationIdentifierKey")] = arg
-    elif sel == "_rpc_applicationSentListing:":
-        for pid, p in arg.get("WIRListingKey", {}).items():
-            p["_app"] = arg.get("WIRApplicationIdentifierKey")
-            pages[pid] = p
-
-
-send("_rpc_reportIdentifier:")
-send("_rpc_getConnectedApplications:")
+first = None
+for attempt in range(3):
+    for pth in paths:
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(pth)
+            buf = b""
+            hello()
+            for _ in range(3):  # the daemon may still be starting: say hello again
+                try:
+                    first = recv(3)
+                    break
+                except (socket.timeout, TimeoutError):
+                    hello()
+            if first:
+                log("using", pth)
+                break
+            s.close()
+        except Exception as e:
+            log("socket", pth, e)
+    if first:
+        break
+    time.sleep(3)
+if not first:
+    print("EXCEPTION the web inspector did not answer")
+    sys.exit(0)
+log("<-", first[0])
+note(*first)
 
 # Find the app (and the WebContent proxies that host its pages), then ask each for its pages.
 asked = set()
 end = time.time() + 30
+last_ask = time.time()
 while time.time() < end and page_id is None:
+    if not any(a.get("WIRApplicationBundleIdentifierKey") == BUNDLE for a in apps.values()) and time.time() - last_ask > 4:
+        send("_rpc_getConnectedApplications:")  # the app registers once its page is inspectable
+        last_ask = time.time()
     try:
         sel, arg = recv(1.5)
         log("<-", sel, str({k: v for k, v in arg.items() if k != "WIRMessageDataKey"})[:400])
