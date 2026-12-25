@@ -1,0 +1,28 @@
+[wk] sockets ['/private/var/tmp/com.apple.launchd.gFjgEuMzi9/com.apple.webinspectord_sim.socket', '/private/var/tmp/com.apple.launchd.vdo2nT5KZD/com.apple.webinspectord_sim.socket']
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] socket /private/var/tmp/com.apple.launchd.vdo2nT5KZD/com.apple.webinspectord_sim.socket [Errno 61] Connection refused
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] socket /private/var/tmp/com.apple.launchd.vdo2nT5KZD/com.apple.webinspectord_sim.socket [Errno 61] Connection refused
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_reportIdentifier: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] -> _rpc_getConnectedApplications: {'WIRConnectionIdentifierKey': 'BCBD6462-875E-4294-878D-0F3A04909414'}
+[wk] socket /private/var/tmp/com.apple.launchd.vdo2nT5KZD/com.apple.webinspectord_sim.socket [Errno 61] Connection refused
