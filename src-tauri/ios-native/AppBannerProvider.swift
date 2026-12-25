@@ -1,6 +1,7 @@
 import AppTrackingTransparency
 import GoogleMobileAds
 import UIKit
+import WebKit
 
 /// AdMob for the iOS app: the bottom banner, one rewarded ad and one full-screen ad.
 /// It is compiled into the app target (Google's SDK is a binary xcframework that can
@@ -73,8 +74,28 @@ public class AppBannerProvider: NSObject {
     }
     banner?.isHidden = false
     host.layoutIfNeeded()
+    #if DEBUG
+    makeInspectable()
+    #endif
     return NSNumber(value: Double(banner?.adSize.size.height ?? 0))
   }
+
+  #if DEBUG
+  /// Debug builds only: lets the simulator test reach the page through the Web Inspector.
+  static func makeInspectable() {
+    guard #available(iOS 16.4, *) else { return }
+    for scene in UIApplication.shared.connectedScenes {
+      guard let ws = scene as? UIWindowScene else { continue }
+      for w in ws.windows { mark(w) }
+    }
+  }
+
+  @available(iOS 16.4, *)
+  static func mark(_ v: UIView) {
+    if let wv = v as? WKWebView { wv.isInspectable = true }
+    for sub in v.subviews { mark(sub) }
+  }
+  #endif
 
   @objc(hide)
   public static func hide() {

@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Evaluate JavaScript in the app's WKWebView on the iOS simulator (debug builds only), through
-ios_webkit_debug_proxy (Safari's Web Inspector protocol). The iOS twin of cdp.py.
-Usage: wk.py <js expression>   (prints the JSON result; promises are awaited)
-WK_DEBUG=1 prints the protocol traffic to stderr."""
+"""Evaluate JavaScript in the app's WKWebView on the iOS simulator (debug builds only).
+Talks straight to the simulator's Web Inspector socket (the same channel Safari's Develop menu
+uses): binary-plist RPC messages, each with a 4-byte length in front. The iOS twin of cdp.py.
+Usage: WK_BUNDLE=<bundle id> wk.py <js expression>   (prints the JSON result; promises awaited)
+WK_DEBUG=1 prints the traffic to stderr."""
+import glob
 import json
 import os
+import plistlib
 import signal
+import socket
+import struct
+import subprocess
 import sys
 import time
-import urllib.request
+import uuid
 
-import websocket  # pip install websocket-client
-
-PORT = 9222
+BUNDLE = os.environ.get("WK_BUNDLE", "")
 DEBUG = os.environ.get("WK_DEBUG") == "1"
 LIMIT = int(os.environ.get("WK_LIMIT", "200"))
 
@@ -31,48 +35,140 @@ signal.signal(signal.SIGALRM, give_up)
 signal.alarm(LIMIT)
 
 
-def pages():
+def socket_path():
+    p = os.environ.get("WK_SOCKET")
+    if p and os.path.exists(p):
+        return p
     try:
-        return json.load(urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=5))
+        out = subprocess.run(["lsof", "-aUc", "launchd_sim"], capture_output=True, text=True, timeout=10).stdout
+        for line in out.splitlines():
+            if "webinspectord_sim.socket" in line:
+                return line.split()[-1]
     except Exception as e:
-        log("json:", e)
-        return []
+        log("lsof:", e)
+    found = glob.glob("/private/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket") + \
+        glob.glob("/private/var/tmp/com.apple.launchd.*/com.apple.webinspectord_sim.socket")
+    return found[0] if found else None
 
 
-page = None
-for _ in range(20):
-    ps = [p for p in pages() if p.get("webSocketDebuggerUrl")]
-    log("pages:", [(p.get("url"), p.get("title")) for p in ps])
-    app = [p for p in ps if p.get("url", "").startswith(("tauri://", "http://tauri.localhost"))]
-    if app or ps:
-        page = (app or ps)[0]
-        break
-    time.sleep(1)
-if not page:
-    print("EXCEPTION no inspectable page (is the app running a debug build?)")
+path = socket_path()
+if not path:
+    print("EXCEPTION no simulator web inspector socket")
     sys.exit(0)
+log("socket", path)
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(path)
+CONN = str(uuid.uuid4()).upper()
+SENDER = str(uuid.uuid4()).upper()
 
-ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=10, suppress_origin=True)
-log("connected", page["webSocketDebuggerUrl"])
 
-# WebKit announces the page as a target (iOS 13+); wait for it, then talk through it.
-target, paused = None, False
-end = time.time() + 8
-while time.time() < end and not target:
+def send(selector, args=None):
+    args = dict(args or {})
+    args["WIRConnectionIdentifierKey"] = CONN
+    data = plistlib.dumps({"__selector": selector, "__argument": args}, fmt=plistlib.FMT_BINARY)
+    s.sendall(struct.pack(">I", len(data)) + data)
+    log("->", selector, {k: v for k, v in args.items() if k != "WIRSocketDataKey"})
+
+
+buf = b""
+
+
+def recv(timeout):
+    global buf
+    s.settimeout(timeout)
+    while len(buf) < 4 or len(buf) < 4 + struct.unpack(">I", buf[:4])[0]:
+        chunk = s.recv(65536)
+        if not chunk:
+            raise EOFError("socket closed")
+        buf += chunk
+    n = struct.unpack(">I", buf[:4])[0]
+    msg, buf = plistlib.loads(buf[4:4 + n]), buf[4 + n:]
+    return msg.get("__selector"), msg.get("__argument", {})
+
+
+apps, pages, app_id, page_id = {}, {}, None, None
+
+
+def note(sel, arg):
+    if sel in ("_rpc_reportConnectedApplicationList:",):
+        apps.update(arg.get("WIRApplicationDictionaryKey", {}))
+    elif sel == "_rpc_applicationConnected:":
+        apps[arg.get("WIRApplicationIdentifierKey")] = arg
+    elif sel == "_rpc_applicationSentListing:":
+        for pid, p in arg.get("WIRListingKey", {}).items():
+            p["_app"] = arg.get("WIRApplicationIdentifierKey")
+            pages[pid] = p
+
+
+send("_rpc_reportIdentifier:")
+send("_rpc_getConnectedApplications:")
+
+# Find the app (and the WebContent proxies that host its pages), then ask each for its pages.
+asked = set()
+end = time.time() + 30
+while time.time() < end and page_id is None:
     try:
-        m = json.loads(ws.recv())
-    except websocket.WebSocketTimeoutException:
-        break
-    except Exception as e:
-        log("recv:", e)
-        break
-    log("<-", str(m)[:300])
-    if m.get("method") == "Target.targetCreated":
-        info = m["params"]["targetInfo"]
-        if info.get("type", "page") in ("page", "web-page"):
-            target, paused = info["targetId"], info.get("isPaused", False)
-log("target:", target, "paused:", paused)
-ws.settimeout(LIMIT)
+        sel, arg = recv(1.5)
+        log("<-", sel, str({k: v for k, v in arg.items() if k != "WIRMessageDataKey"})[:400])
+        note(sel, arg)
+    except (socket.timeout, TimeoutError):
+        pass
+    mine = [k for k, a in apps.items() if a.get("WIRApplicationBundleIdentifierKey") == BUNDLE]
+    hosted = [k for k, a in apps.items() if a.get("WIRHostApplicationIdentifierKey") in mine]
+    for k in mine + hosted:
+        if k not in asked:
+            asked.add(k)
+            send("_rpc_forwardGetListing:", {"WIRApplicationIdentifierKey": k})
+    web = [(pid, p) for pid, p in pages.items()
+           if p.get("WIRTypeKey") in ("WIRTypeWeb", "WIRTypeWebPage", "WIRTypePage")]
+    tauri = [w for w in web if str(w[1].get("WIRURLKey", "")).startswith(("tauri://", "http://tauri.localhost"))]
+    if tauri or web:
+        page_id, page = (tauri or web)[0]
+        app_id = page["_app"]
+if page_id is None:
+    print("EXCEPTION no inspectable page for " + BUNDLE + " (apps: " +
+          ", ".join(f"{a.get('WIRApplicationBundleIdentifierKey')}" for a in apps.values()) + ")")
+    sys.exit(0)
+log("page", page_id, page.get("WIRURLKey"), "app", app_id)
+
+send("_rpc_forwardSocketSetup:", {"WIRApplicationIdentifierKey": app_id, "WIRPageIdentifierKey": page_id,
+                                  "WIRSenderKey": SENDER, "WIRMessageDataTypeChunkSupportedKey": 0,
+                                  "WIRAutomaticallyPause": False})
+
+
+def send_page(obj):
+    send("_rpc_forwardSocketData:", {"WIRApplicationIdentifierKey": app_id, "WIRPageIdentifierKey": page_id,
+                                     "WIRSessionIdentifierKey": SENDER, "WIRSenderKey": SENDER,
+                                     "WIRSocketDataKey": json.dumps(obj).encode()})
+
+
+def page_msgs(timeout):
+    """Yields the page's protocol messages (JSON) as they arrive."""
+    while True:
+        sel, arg = recv(timeout)
+        if sel == "_rpc_applicationSentData:":
+            m = json.loads(arg["WIRMessageDataKey"])
+            log("<page", str(m)[:300])
+            yield m
+        else:
+            log("<-", sel)
+            note(sel, arg)
+
+
+target, paused = None, False
+end = time.time() + 6
+try:
+    for m in page_msgs(2):
+        if m.get("method") == "Target.targetCreated":
+            info = m["params"]["targetInfo"]
+            if info.get("type", "page") in ("page", "web-page"):
+                target, paused = info["targetId"], info.get("isPaused", False)
+                break
+        if time.time() > end:
+            break
+except (socket.timeout, TimeoutError):
+    pass
+log("target", target, "paused", paused)
 
 seq = [0]
 
@@ -82,25 +178,20 @@ def call(method, params=None):
     inner = {"id": seq[0], "method": method, "params": params or {}}
     if target:
         seq[0] += 1
-        ws.send(json.dumps({"id": seq[0], "method": "Target.sendMessageToTarget",
-                            "params": {"targetId": target, "message": json.dumps(inner)}}))
+        send_page({"id": seq[0], "method": "Target.sendMessageToTarget",
+                   "params": {"targetId": target, "message": json.dumps(inner)}})
     else:
-        ws.send(json.dumps(inner))
-    log("->", method)
-    while True:
-        m = json.loads(ws.recv())
+        send_page(inner)
+    for m in page_msgs(LIMIT):
         if m.get("method") == "Target.dispatchMessageFromTarget":
             m = json.loads(m["params"]["message"])
         if m.get("id") == inner["id"]:
-            return m
-        if m.get("error"):
-            log("<- error", str(m)[:300])
             return m
 
 
 if paused:
     seq[0] += 1
-    ws.send(json.dumps({"id": seq[0], "method": "Target.resume", "params": {"targetId": target}}))
+    send_page({"id": seq[0], "method": "Target.resume", "params": {"targetId": target}})
 
 expr = sys.argv[1]
 r = call("Runtime.evaluate", {"expression": f"Promise.resolve(({expr}))", "objectGroup": "wk"})

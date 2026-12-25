@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # iOS twin of head.sh (sourced by smoke.sh when SMOKE_HEAD=ios-head.sh): installs and opens the
-# simulator build on an iPhone simulator, then reaches its WKWebView through Safari's Web Inspector
+# simulator build on an iPhone simulator, then reaches its WKWebView through the simulator's Web Inspector
 # so the same `js` / `shot` steps drive the screens. Usage: SMOKE_HEAD=ios-head.sh smoke.sh <App.app> [out]
 set -u
 APP="$1"; OUT="${2:-ios-smoke-out}"
@@ -29,17 +29,11 @@ js() {
 }
 calm() { :; }
 connect() {
-  if ! curl -s --max-time 3 "http://127.0.0.1:9221/json" >/dev/null 2>&1; then
-    SOCK=$(lsof -aUc launchd_sim 2>/dev/null | awk '/webinspectord_sim.socket/{print $NF}' | head -1)
-    [ -z "$SOCK" ] && SOCK=$(find /private/tmp -name "com.apple.webinspectord_sim.socket" 2>/dev/null | head -1)
-    echo "web inspector socket: ${SOCK:-not found}"
-    ios_webkit_debug_proxy -s "unix:$SOCK" -F > "$OUT/proxy.log" 2>&1 &
-    sleep 5
-  fi
-  echo "devices: $(curl -s --max-time 5 http://127.0.0.1:9221/json | tr -d '\n' | cut -c1-300)"
-  echo "pages:   $(curl -s --max-time 5 http://127.0.0.1:9222/json | tr -d '\n' | cut -c1-400)"
-  P=$(WK_DEBUG=1 WK_LIMIT=45 python3 "$HERE/wk.py" "location.href + ' ' + document.readyState" 2> "$OUT/wk-probe.txt")
-  echo "probe: $P"; tail -n 15 "$OUT/wk-probe.txt"
+  SOCK=$(lsof -aUc launchd_sim 2>/dev/null | awk '/webinspectord_sim.socket/{print $NF}' | head -1)
+  export WK_SOCKET="$SOCK" WK_BUNDLE="$BUNDLE"
+  echo "web inspector socket: ${SOCK:-not found}"
+  P=$(WK_DEBUG=1 WK_LIMIT=60 python3 "$HERE/wk.py" "location.href + ' ' + document.readyState" 2> "$OUT/wk-probe.txt")
+  echo "probe: $P"; tail -n 25 "$OUT/wk-probe.txt"
   case "$P" in EXCEPTION*|"") WK_DEAD=1; echo "web inspector not reachable: JS steps skipped, screenshots only" ;; *) WK_DEAD=0 ;; esac
 }
 finish() {

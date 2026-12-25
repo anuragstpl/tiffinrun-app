@@ -50,8 +50,6 @@ jobs:
         if: always() && hashFiles('scripts/smoke/ios-head.sh') != ''
         timeout-minutes: 30
         run: |
-          brew install ios-webkit-debug-proxy
-          python3 -m pip install --break-system-packages websocket-client
           APP=$(find src-tauri/gen/apple/build -maxdepth 4 -type d -name "*.app" | head -1)
           S=scripts/smoke/ios-smoke.sh; [ -f "$S" ] || S=scripts/smoke/smoke.sh
           SMOKE_HEAD=ios-head.sh bash "$S" "$APP" ios-sim-out/walk
