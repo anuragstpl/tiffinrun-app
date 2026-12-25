@@ -123,7 +123,8 @@ while time.time() < end and page_id is None:
            if p.get("WIRTypeKey") in ("WIRTypeWeb", "WIRTypeWebPage", "WIRTypePage")]
     tauri = [w for w in web if str(w[1].get("WIRURLKey", "")).startswith(("tauri://", "http://tauri.localhost"))]
     if tauri or web:
-        page_id, page = (tauri or web)[0]
+        page_key, page = (tauri or web)[0]
+        page_id = page.get("WIRPageIdentifierKey", page_key)  # an integer; the daemon wants it as given
         app_id = page["_app"]
 if page_id is None:
     print("EXCEPTION no inspectable page for " + BUNDLE + " (apps: " +
@@ -156,18 +157,19 @@ def page_msgs(timeout):
 
 
 target, paused = None, False
-end = time.time() + 6
-try:
-    for m in page_msgs(2):
-        if m.get("method") == "Target.targetCreated":
-            info = m["params"]["targetInfo"]
-            if info.get("type", "page") in ("page", "web-page"):
-                target, paused = info["targetId"], info.get("isPaused", False)
+end = time.time() + 10
+while time.time() < end and not target:
+    try:
+        for m in page_msgs(2):
+            if m.get("method") == "Target.targetCreated":
+                info = m["params"]["targetInfo"]
+                if info.get("type", "page") in ("page", "web-page"):
+                    target, paused = info["targetId"], info.get("isPaused", False)
+                    break
+            if time.time() > end:
                 break
-        if time.time() > end:
-            break
-except (socket.timeout, TimeoutError):
-    pass
+    except (socket.timeout, TimeoutError):
+        pass
 log("target", target, "paused", paused)
 
 seq = [0]

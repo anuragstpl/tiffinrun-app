@@ -2,8 +2,8 @@
 # Store screenshots (1080x1920, no banner): title, city, pickup with a route, sorting, a handoff
 # on the train, the delivery run, results with a note.
 PKG=com.anuragstpl.tiffinrun
-source "$(dirname "$0")/head.sh"
-source "$(dirname "$0")/store-head.sh"
+source "$(dirname "$0")/${SMOKE_HEAD:-head.sh}"
+source "$(dirname "$0")/${STORE_HEAD:-store-head.sh}"
 store_setup
 # play a few days first so the city and album have something in them
 js "__g.autoDay('story',0)"
