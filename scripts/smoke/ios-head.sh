@@ -29,7 +29,10 @@ js() {
 }
 calm() { :; }
 connect() {
-  SOCK=$(lsof -aUc launchd_sim 2>/dev/null | awk '/webinspectord_sim.socket/{print $NF}' | head -1)
+  # the Web Inspector socket of this simulator (its launchd_sim process has the UDID in its arguments)
+  LPID=$(pgrep -f "launchd_sim.*$UDID" | head -1)
+  SOCK=$(lsof -aUp "$LPID" 2>/dev/null | awk '/webinspectord_sim.socket/{print $NF}' | head -1)
+  [ -z "$SOCK" ] && SOCK=$(lsof -aUc launchd_sim 2>/dev/null | awk '/webinspectord_sim.socket/{print $NF}' | head -1)
   export WK_SOCKET="$SOCK" WK_BUNDLE="$BUNDLE"
   echo "web inspector socket: ${SOCK:-not found}"
   P=$(WK_DEBUG=1 WK_LIMIT=60 python3 "$HERE/wk.py" "location.href + ' ' + document.readyState" 2> "$OUT/wk-probe.txt")
@@ -67,6 +70,8 @@ adb() {
   esac
 }
 
+# only this simulator runs, so the Web Inspector socket found below is the right one
+xcrun simctl list devices booted | grep -oE "[0-9A-F-]{36}" | grep -v "$UDID" | xargs -n1 xcrun simctl shutdown 2>/dev/null || true
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || sleep 30
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \
