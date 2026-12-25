@@ -2,7 +2,7 @@
 # Smoke test on an emulator: the title and city, each phase of a day, two full days with the
 # autopilot (on time, with a note), a day with three slips (the complaint screen), the menus.
 PKG=com.anuragstpl.tiffinrun
-source "$(dirname "$0")/head.sh"
+source "$(dirname "$0")/${SMOKE_HEAD:-head.sh}"
 shot 01-title
 connect
 js "JSON.stringify({banner: getComputedStyle(document.documentElement).getPropertyValue('--banner'), top: getComputedStyle(document.documentElement).getPropertyValue('--top'), text: __g.text().slice(0,80)})"

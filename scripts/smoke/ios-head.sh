@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# iOS twin of head.sh (sourced by smoke.sh when SMOKE_HEAD=ios-head.sh): installs and opens the
+# simulator build on an iPhone simulator, then reaches its WKWebView through Safari's Web Inspector
+# so the same `js` / `shot` steps drive the screens. Usage: SMOKE_HEAD=ios-head.sh smoke.sh <App.app> [out]
+set -u
+APP="$1"; OUT="${2:-ios-smoke-out}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[1]}")" && pwd)"
+mkdir -p "$OUT"
+BUNDLE="$PKG"
+EXE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist")
+
+# The largest iPhone available (its screenshots fit the App Store's 6.9" slot), newest runtime first
+UDID=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['devices']
+rts=sorted([r for r in d if 'iOS' in r], reverse=True)
+for want in ('Pro Max','Plus','Pro',''):
+    for r in rts:
+        for dev in d[r]:
+            if dev['name'].startswith('iPhone') and want in dev['name']:
+                print(dev['udid']); sys.exit()")
+echo "simulator: $UDID ($(xcrun simctl list devices | grep "$UDID" | sed 's/ (.*//' | xargs))"
+
+shot() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" >/dev/null 2>&1; }
+js() { python3 "$HERE/wk.py" "$1" | tee -a "$OUT/js.log"; }
+calm() { :; }
+connect() {
+  if ! curl -s "http://127.0.0.1:9222/json" >/dev/null 2>&1; then
+    SOCK=$(lsof -aUc launchd_sim 2>/dev/null | awk '/webinspectord_sim.socket/{print $NF}' | head -1)
+    echo "web inspector socket: ${SOCK:-not found}"
+    ios_webkit_debug_proxy -s "unix:$SOCK" -F > "$OUT/proxy.log" 2>&1 &
+    sleep 4
+  fi
+  curl -s "http://127.0.0.1:9222/json" | python3 -c "import json,sys;[print('page:',p.get('url'),p.get('title')) for p in json.load(sys.stdin)]" || true
+}
+finish() {
+  xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate "process == \"$EXE\"" \
+    2>/dev/null | tail -600 > "$OUT/app-log.txt" || true
+  CRASH=$(find "$HOME/Library/Logs/DiagnosticReports" -name "$EXE*" -newer "$OUT/.start" 2>/dev/null | head -1)
+  RUNNING=0
+  xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "UIKitApplication:$BUNDLE" && RUNNING=1
+  if [ -n "$CRASH" ]; then cp "$CRASH" "$OUT/crash.ips"; fi
+  EXC=$(grep -c "^EXCEPTION" "$OUT/js.log" 2>/dev/null || true)
+  if [ -z "$CRASH" ] && [ "$RUNNING" = 1 ]; then echo "PASS (js exceptions: ${EXC:-0})" > "$OUT/result.txt"
+  else echo "FAIL running=$RUNNING crash=${CRASH:-none} js-exceptions=${EXC:-0}" > "$OUT/result.txt"; fi
+  cat "$OUT/result.txt"; ls -la "$OUT"
+}
+
+xcrun simctl boot "$UDID" 2>/dev/null || true
+xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || sleep 30
+xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \
+  --wifiBars 3 --cellularBars 4 --dataNetwork wifi 2>/dev/null || true
+xcrun simctl uninstall "$UDID" "$BUNDLE" 2>/dev/null || true
+xcrun simctl install "$UDID" "$APP"
+xcrun simctl privacy "$UDID" grant all "$BUNDLE" 2>/dev/null || true
+xcrun simctl location "$UDID" set 1.3521,103.8198 2>/dev/null || true
+touch "$OUT/.start"
+# SKIP_ATT: debug builds skip the tracking prompt so it doesn't cover the screens (checked in the launch test)
+SIMCTL_CHILD_SKIP_ATT=1 xcrun simctl launch "$UDID" "$BUNDLE"
+sleep 15

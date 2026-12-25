@@ -46,10 +46,19 @@ jobs:
       - name: Install, launch and check on the simulator
         run: bash scripts/ios-sim-test.sh ios-sim-out
 
+      - name: Walk through the app's screens on the simulator
+        if: always() && hashFiles('scripts/smoke/ios-head.sh') != ''
+        run: |
+          brew install ios-webkit-debug-proxy
+          python3 -m pip install --break-system-packages websocket-client
+          APP=$(find src-tauri/gen/apple/build -maxdepth 4 -type d -name "*.app" | head -1)
+          S=scripts/smoke/ios-smoke.sh; [ -f "$S" ] || S=scripts/smoke/smoke.sh
+          SMOKE_HEAD=ios-head.sh bash "$S" "$APP" ios-sim-out/walk
+
       - name: Publish results to the ios-sim branch
         if: always()
         run: |
           mkdir /tmp/r && cp -r ios-sim-out/. /tmp/r/ 2>/dev/null || true
-          cd /tmp/r && rm -f .start
+          cd /tmp/r && rm -f .start walk/.start
           git init -q -b ios-sim && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -qm "ios-sim ${GITHUB_SHA::7}" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:ios-sim
